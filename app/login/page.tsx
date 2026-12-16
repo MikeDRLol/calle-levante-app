@@ -1,4 +1,5 @@
 import { LoginForm } from "@/app/login/login-form";
+import { InviteHandler } from "@/app/login/invite-handler";
 import { appConfig } from "@/config/navigation";
 
 export default function LoginPage() {
@@ -11,6 +12,7 @@ export default function LoginPage() {
         <p className="mb-6 text-sm text-zinc-500 dark:text-zinc-400">
           {appConfig.tagline}
         </p>
+        <InviteHandler />
         <LoginForm />
       </div>
     </div>
