@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login"];
+// /api/whatsapp/webhook: lo llama Meta sin sesión; lo protege la firma (ADR-014).
+const PUBLIC_PATHS = ["/login", "/api/whatsapp/webhook"];
 
 /**
  * Actualiza la sesión de Supabase en Proxy (proxy.ts) y protege las rutas

@@ -6,6 +6,7 @@ import { ResourceStatusBadge } from "@/components/resources/status-badge";
 import { EventChecklist } from "@/app/(app)/eventos/[id]/checklist";
 import { EditEventForm } from "@/app/(app)/eventos/[id]/edit-event-form";
 import { EventPayments } from "@/app/(app)/eventos/[id]/payments";
+import { WhatsAppSection, type AvailabilityRow } from "@/app/(app)/eventos/[id]/whatsapp-section";
 import { QuoteSection, type QuoteBreakdown, type PriceExtraOption } from "@/app/(app)/eventos/[id]/quote-section";
 import { AddResourceForm } from "@/app/(app)/eventos/[id]/add-resource-form";
 import { AddPersonnelForm } from "@/app/(app)/eventos/[id]/add-personnel-form";
@@ -151,6 +152,8 @@ export default async function EventDetailPage({
     { data: priceExtras },
     { data: selectedExtras },
     { data: ruleFormats },
+    { data: availability },
+    { data: conversation },
   ] = await Promise.all([
     supabase.from("resources").select("id, name").eq("resource_type", "person").order("name", { ascending: true }),
     supabase
@@ -176,6 +179,12 @@ export default async function EventDetailPage({
       .order("name", { ascending: true }),
     supabase.from("event_price_extras").select("price_extra_id, quantity").eq("event_id", id),
     supabase.from("price_rules").select("performance_format").not("performance_format", "is", null),
+    supabase
+      .from("availability_requests")
+      .select("id, answer, send_error, resources(name)")
+      .eq("event_id", id)
+      .order("requested_at", { ascending: true }),
+    supabase.from("conversations").select("id").eq("event_id", id).maybeSingle(),
   ]);
 
   const formats = Array.from(
@@ -357,6 +366,13 @@ export default async function EventDetailPage({
         />
 
         <div className="flex flex-col gap-6">
+          <WhatsAppSection
+            eventId={event.id}
+            availability={(availability ?? []) as unknown as AvailabilityRow[]}
+            conversationId={(conversation?.id as string | undefined) ?? null}
+            totalAmount={event.total_amount}
+          />
+
           <QuoteSection
             eventId={event.id}
             organizationId={organizationId}

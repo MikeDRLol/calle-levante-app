@@ -3,6 +3,7 @@ import {
   Calendar,
   CreditCard,
   LayoutDashboard,
+  MessageCircle,
   Music2,
   Package,
   Receipt,
@@ -32,6 +33,12 @@ export const mainNavItems: NavItem[] = [
     href: "/eventos",
     icon: Music2,
     description: "Gestión de eventos musicales",
+  },
+  {
+    title: "Conversaciones",
+    href: "/conversaciones",
+    icon: MessageCircle,
+    description: "WhatsApp con clientes",
   },
   {
     title: "Clientes",

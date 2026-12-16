@@ -18,6 +18,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   "organization.manage_permissions": "Gestionar estos permisos",
   "pricing.manage": "Gestionar tarifas y extras",
   "calendar.manage_sync": "Configurar Google Calendar",
+  "whatsapp.manage": "Configurar WhatsApp",
 };
 
 export type PermissionRow = {
