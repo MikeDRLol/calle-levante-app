@@ -16,6 +16,8 @@ const ROLE_LABELS: Record<string, string> = {
 const PERMISSION_LABELS: Record<string, string> = {
   "locations.edit_structure": "Editar estructura del almacén",
   "organization.manage_permissions": "Gestionar estos permisos",
+  "pricing.manage": "Gestionar tarifas y extras",
+  "calendar.manage_sync": "Configurar Google Calendar",
 };
 
 export type PermissionRow = {

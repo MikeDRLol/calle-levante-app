@@ -1,4 +1,6 @@
 const STATUS_LABELS: Record<string, string> = {
+  inquiry: "Solicitud",
+  tentative: "Provisional",
   draft: "Borrador",
   confirmed: "Confirmado",
   in_progress: "En curso",
@@ -7,6 +9,8 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_STYLES: Record<string, string> = {
+  inquiry: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400",
+  tentative: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400",
   draft: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
   confirmed:
     "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400",

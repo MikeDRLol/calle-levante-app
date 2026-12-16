@@ -23,6 +23,8 @@ Esta carpeta contiene las decisiones de arquitectura (ADRs) y el esquema de base
 | [ADR-009](./ADR-009-events-module.md) | Módulo Events: entidad evento, clientes mínimos, checklist dinámico, cierre de FK diferidas | Aceptado | ADR-001, ADR-002, ADR-005 |
 | [ADR-010](./ADR-010-kit-bundle-resolution.md) | Resolución Kit → Bundle: `fn_apply_kit_to_event` | Aceptado | ADR-001, ADR-002, ADR-003, ADR-009 |
 | [ADR-011](./ADR-011-event-payments.md) | Cobros de evento: `total_amount` + `event_payments` (pagos parciales) | Aceptado | ADR-009 |
+| [ADR-012](./ADR-012-pricing.md) | Tarifas como datos + `fn_calculate_event_quote`; estados `inquiry`/`tentative` | Aceptado | ADR-001, ADR-006, ADR-009 |
+| [ADR-013](./ADR-013-calendar-sync.md) | Google Calendar: cuenta de servicio + calendario por organización, sentido único | Aceptado | ADR-009, ADR-012 |
 
 ## Pendientes de validación (no dar el Core por cerrado sin esto)
 
@@ -40,7 +42,9 @@ Esta carpeta contiene las decisiones de arquitectura (ADRs) y el esquema de base
 | Kits/Bundles | Tablas + flujo de resolución completo (`fn_apply_kit_to_event`, ADR-010), validado en ejecución real (2026-08-10) |
 | Settlements | Esquema + algoritmo de mínimas transferencias (ADR-007) + UI completa (sección Liquidación en la ficha del evento, `/liquidaciones`, `/bizums`), todo validado. `amount_owed` es manual por diseño confirmado, no una deuda pendiente — no hay fórmula fija que automatizar (Montaje e Incentivo comercial varían por evento). |
 | CRM completo | Sin diseñar — `clients` existe en versión mínima (ADR-009) |
-| Billing, Riders, Calendar sync, Estadísticas, Mantenimiento, AI Copilot | Sin diseñar |
+| Pricing (Tarifas) | Esquema + UI (`/tarifas`, presupuesto en la ficha del evento). Validado en PostgreSQL local (2026-12-16); **pendiente aplicar `00008` en Supabase remoto** — ADR-012 |
+| Calendar sync | Servicio + configuración en `/configuracion`. Lógica probada contra API simulada; **pendiente aplicar `00009` y crear la cuenta de servicio** — ADR-013 |
+| Billing, Riders, Estadísticas, Mantenimiento, AI Copilot | Sin diseñar |
 
 ## Próximo paso
 

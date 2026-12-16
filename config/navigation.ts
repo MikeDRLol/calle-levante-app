@@ -7,6 +7,7 @@ import {
   Package,
   Receipt,
   Settings,
+  Tag,
   UserRound,
   Users,
   Wallet,
@@ -73,6 +74,12 @@ export const mainNavItems: NavItem[] = [
     href: "/facturas",
     icon: Receipt,
     description: "Facturación y documentos",
+  },
+  {
+    title: "Tarifas",
+    href: "/tarifas",
+    icon: Tag,
+    description: "Precios por tipo de evento y extras",
   },
   {
     title: "Configuración",

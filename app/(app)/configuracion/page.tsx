@@ -1,6 +1,8 @@
 import { PageHeader } from "@/components/ui/page-header";
 import { OrgNameForm } from "@/app/(app)/configuracion/org-name-form";
 import { PermissionsMatrix, type PermissionRow } from "@/app/(app)/configuracion/permissions-matrix";
+import { CalendarSyncForm } from "@/app/(app)/configuracion/calendar-sync-form";
+import { getServiceAccountEmail, isCalendarConfigured } from "@/lib/services/google-calendar";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrganizationId } from "@/lib/supabase/organization";
 
@@ -21,13 +23,22 @@ export default async function ConfiguracionPage() {
     );
   }
 
-  const [{ data: organization }, { data: permissions }] = await Promise.all([
+  const [{ data: organization }, { data: permissions }, { data: calendarSettings }, { data: canManageCalendar }] = await Promise.all([
     supabase.from("organizations").select("id, name").eq("id", organizationId).single(),
     supabase
       .from("role_permissions")
       .select("id, role, permission_key, allowed")
       .eq("organization_id", organizationId)
       .order("role", { ascending: true }),
+    supabase
+      .from("calendar_sync_settings")
+      .select("google_calendar_id, sync_enabled, include_tentative, last_full_sync_at")
+      .eq("organization_id", organizationId)
+      .maybeSingle(),
+    supabase.rpc("fn_user_has_permission", {
+      p_organization_id: organizationId,
+      p_permission_key: "calendar.manage_sync",
+    }),
   ]);
 
   return (
@@ -39,6 +50,20 @@ export default async function ConfiguracionPage() {
         {organization ? (
           <OrgNameForm organizationId={organization.id} name={organization.name} />
         ) : null}
+      </section>
+
+      <section>
+        <h2 className="mb-1 text-sm font-semibold text-zinc-900 dark:text-zinc-50">Google Calendar</h2>
+        <p className="mb-3 text-sm text-zinc-500 dark:text-zinc-400">
+          Los bolos confirmados aparecen en vuestro calendario compartido; los provisionales, marcados como tal.
+        </p>
+        <CalendarSyncForm
+          organizationId={organizationId}
+          settings={calendarSettings}
+          serviceAccountEmail={getServiceAccountEmail()}
+          serverConfigured={isCalendarConfigured()}
+          canManage={Boolean(canManageCalendar)}
+        />
       </section>
 
       <section>

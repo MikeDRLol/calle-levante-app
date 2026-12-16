@@ -5,7 +5,15 @@ import { Pencil, X } from "lucide-react";
 import { updateEvent, type UpdateEventState } from "@/app/(app)/eventos/[id]/actions";
 import { EventFormFields, type EventData, type Client } from "@/app/(app)/eventos/event-form-fields";
 
-export function EditEventForm({ event, clients }: { event: EventData; clients: Client[] }) {
+export function EditEventForm({
+  event,
+  clients,
+  formats = [],
+}: {
+  event: EventData;
+  clients: Client[];
+  formats?: string[];
+}) {
   const [open, setOpen] = useState(false);
   const initialState: UpdateEventState = null;
   const action = updateEvent.bind(null, event.id);
@@ -47,7 +55,7 @@ export function EditEventForm({ event, clients }: { event: EventData; clients: C
       </div>
 
       <form action={formAction} className="flex flex-col gap-4">
-        <EventFormFields event={event} clients={clients} />
+        <EventFormFields event={event} clients={clients} formats={formats} />
 
         {state?.error ? (
           <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>

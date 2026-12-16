@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MapPin } from "lucide-react";
+import { ArrowLeft, CalendarCheck, CalendarX, MapPin } from "lucide-react";
 import { EventStatusBadge } from "@/components/events/status-badge";
 import { ResourceStatusBadge } from "@/components/resources/status-badge";
 import { EventChecklist } from "@/app/(app)/eventos/[id]/checklist";
 import { EditEventForm } from "@/app/(app)/eventos/[id]/edit-event-form";
 import { EventPayments } from "@/app/(app)/eventos/[id]/payments";
+import { QuoteSection, type QuoteBreakdown, type PriceExtraOption } from "@/app/(app)/eventos/[id]/quote-section";
 import { AddResourceForm } from "@/app/(app)/eventos/[id]/add-resource-form";
 import { AddPersonnelForm } from "@/app/(app)/eventos/[id]/add-personnel-form";
 import { ApplyKitForm } from "@/app/(app)/eventos/[id]/apply-kit-form";
@@ -36,7 +37,7 @@ export default async function EventDetailPage({
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, name, event_type, status, start_at, end_at, venue_name, venue_address, notes, total_amount, client_id, clients(name, phone, email)",
+      "id, name, event_type, status, start_at, end_at, venue_name, venue_address, notes, total_amount, client_id, performance_format, distance_km, quoted_amount, quote_breakdown, google_calendar_event_id, calendar_sync_error, clients(name, phone, email)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -147,6 +148,9 @@ export default async function EventDetailPage({
     { data: settlementParticipants },
     { data: expenses },
     { data: transfers },
+    { data: priceExtras },
+    { data: selectedExtras },
+    { data: ruleFormats },
   ] = await Promise.all([
     supabase.from("resources").select("id, name").eq("resource_type", "person").order("name", { ascending: true }),
     supabase
@@ -165,7 +169,18 @@ export default async function EventDetailPage({
       )
       .eq("event_id", id)
       .order("created_at", { ascending: true }),
+    supabase
+      .from("price_extras")
+      .select("id, name, amount, unit")
+      .eq("is_active", true)
+      .order("name", { ascending: true }),
+    supabase.from("event_price_extras").select("price_extra_id, quantity").eq("event_id", id),
+    supabase.from("price_rules").select("performance_format").not("performance_format", "is", null),
   ]);
+
+  const formats = Array.from(
+    new Set((ruleFormats ?? []).map((r) => r.performance_format as string)),
+  ).sort();
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -188,7 +203,23 @@ export default async function EventDetailPage({
               {eventDateFormatter.format(new Date(event.end_at))}
             </p>
           </div>
-          <EventStatusBadge status={event.status} />
+          <div className="flex items-center gap-2">
+            {event.calendar_sync_error ? (
+              <span
+                title={event.calendar_sync_error}
+                className="flex items-center gap-1 rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-900/40 dark:text-red-400"
+              >
+                <CalendarX className="size-3.5" aria-hidden />
+                Error con Google Calendar
+              </span>
+            ) : event.google_calendar_event_id ? (
+              <span className="flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                <CalendarCheck className="size-3.5" aria-hidden />
+                En Google Calendar
+              </span>
+            ) : null}
+            <EventStatusBadge status={event.status} />
+          </div>
         </div>
       </div>
 
@@ -205,8 +236,11 @@ export default async function EventDetailPage({
           total_amount: event.total_amount,
           notes: event.notes,
           client_id: event.client_id,
+          performance_format: event.performance_format,
+          distance_km: event.distance_km,
         }}
         clients={clients ?? []}
+        formats={formats}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -322,12 +356,26 @@ export default async function EventDetailPage({
           items={checklistItems ?? []}
         />
 
-        <EventPayments
-          eventId={event.id}
-          organizationId={organizationId}
-          totalAmount={event.total_amount}
-          payments={payments ?? []}
-        />
+        <div className="flex flex-col gap-6">
+          <QuoteSection
+            eventId={event.id}
+            organizationId={organizationId}
+            extras={(priceExtras ?? []) as PriceExtraOption[]}
+            selectedExtras={(selectedExtras ?? []) as { price_extra_id: string; quantity: number }[]}
+            breakdown={event.quote_breakdown as QuoteBreakdown | null}
+            quotedAmount={event.quoted_amount}
+            totalAmount={event.total_amount}
+            performanceFormat={event.performance_format}
+            distanceKm={event.distance_km}
+          />
+
+          <EventPayments
+            eventId={event.id}
+            organizationId={organizationId}
+            totalAmount={event.total_amount}
+            payments={payments ?? []}
+          />
+        </div>
       </div>
 
       <SettlementSection

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { EVENT_STATUS_VALUES } from "@/lib/events/constants";
+import { syncEventToCalendar } from "@/lib/services/google-calendar";
 
 export async function toggleChecklistItem(
   itemId: string,
@@ -62,14 +64,6 @@ export type UpdateEventState = {
   error?: string;
 } | null;
 
-const EVENT_STATUSES = [
-  "draft",
-  "confirmed",
-  "in_progress",
-  "completed",
-  "cancelled",
-];
-
 export async function updateEvent(
   eventId: string,
   _prevState: UpdateEventState,
@@ -87,18 +81,25 @@ export async function updateEvent(
   const totalAmountRaw = String(formData.get("total_amount") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
   const clientId = String(formData.get("client_id") ?? "").trim();
+  const performanceFormat = String(formData.get("performance_format") ?? "").trim();
+  const distanceKmRaw = String(formData.get("distance_km") ?? "").trim().replace(",", ".");
 
   if (!name || !eventType || !startAt || !endAt) {
     return { error: "Nombre, tipo y fechas son obligatorios." };
   }
 
-  if (!EVENT_STATUSES.includes(status)) {
+  if (!EVENT_STATUS_VALUES.includes(status)) {
     return { error: "Estado no válido." };
   }
 
   const totalAmount = totalAmountRaw ? Number(totalAmountRaw) : null;
   if (totalAmountRaw && (Number.isNaN(totalAmount) || (totalAmount ?? 0) < 0)) {
     return { error: "El importe no es válido." };
+  }
+
+  const distanceKm = distanceKmRaw ? Number(distanceKmRaw) : null;
+  if (distanceKmRaw && (Number.isNaN(distanceKm) || (distanceKm ?? 0) < 0)) {
+    return { error: "La distancia no es válida." };
   }
 
   const { error } = await supabase
@@ -114,12 +115,18 @@ export async function updateEvent(
       total_amount: totalAmount,
       client_id: clientId || null,
       notes: notes || null,
+      performance_format: performanceFormat || null,
+      distance_km: distanceKm,
     })
     .eq("id", eventId);
 
   if (error) {
     return { error: `No se pudo guardar: ${error.message}` };
   }
+
+  // Google Calendar (ADR-013). Si falla, el error queda guardado en el evento
+  // y se muestra en la ficha; no bloquea el guardado.
+  await syncEventToCalendar(supabase, eventId);
 
   revalidatePath(`/eventos/${eventId}`);
   revalidatePath("/eventos");

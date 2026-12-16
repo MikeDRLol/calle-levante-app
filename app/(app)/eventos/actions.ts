@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrganizationId } from "@/lib/supabase/organization";
+import { syncEventToCalendar } from "@/lib/services/google-calendar";
 
 export type CreateEventState = {
   error?: string;
@@ -208,9 +209,15 @@ export async function createEvent(
     });
   }
 
+  // Google Calendar (ADR-013): un evento nuevo entra como provisional.
+  const calendarResult = await syncEventToCalendar(supabase, event.id);
+
   revalidatePath("/eventos");
 
   const warningParts: string[] = [];
+  if (calendarResult.status === "error") {
+    warningParts.push(`no se pudo enviar a Google Calendar (${calendarResult.message}).`);
+  }
   if (unavailableCount > 0) {
     warningParts.push(`${unavailableCount} recurso(s) ya no estaban disponibles y no se reservaron.`);
   }

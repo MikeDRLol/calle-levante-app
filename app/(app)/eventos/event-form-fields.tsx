@@ -1,19 +1,4 @@
-const EVENT_TYPES = [
-  { value: "boda", label: "Boda" },
-  { value: "concierto", label: "Concierto" },
-  { value: "dj", label: "DJ" },
-  { value: "verbena", label: "Verbena" },
-  { value: "comunion", label: "Comunión" },
-  { value: "otro", label: "Otro" },
-];
-
-const EVENT_STATUSES = [
-  { value: "draft", label: "Borrador" },
-  { value: "confirmed", label: "Confirmado" },
-  { value: "in_progress", label: "En curso" },
-  { value: "completed", label: "Completado" },
-  { value: "cancelled", label: "Cancelado" },
-];
+import { EVENT_STATUSES, EVENT_TYPES } from "@/lib/events/constants";
 
 export const inputClass =
   "rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:focus:border-zinc-600";
@@ -36,6 +21,8 @@ export type EventData = {
   total_amount: number | null;
   notes: string | null;
   client_id?: string | null;
+  performance_format?: string | null;
+  distance_km?: number | null;
 };
 
 export type Client = { id: string; name: string };
@@ -44,10 +31,12 @@ export function EventFormFields({
   event,
   clients,
   compact = false,
+  formats = [],
 }: {
   event: EventData;
   clients: Client[];
   compact?: boolean;
+  formats?: string[];
 }) {
   return (
     <div className={`grid grid-cols-1 gap-4 ${compact ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -147,6 +136,44 @@ export function EventFormFields({
         </label>
         <input id="venue_name" name="venue_name" defaultValue={event.venue_name ?? ""} className={inputClass} />
       </div>
+
+      {!compact ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="performance_format" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+            Formato
+          </label>
+          <input
+            id="performance_format"
+            name="performance_format"
+            list="performance-format-options"
+            placeholder="Completo, acústico..."
+            defaultValue={event.performance_format ?? ""}
+            className={inputClass}
+          />
+          <datalist id="performance-format-options">
+            {formats.map((f) => (
+              <option key={f} value={f} />
+            ))}
+          </datalist>
+        </div>
+      ) : null}
+
+      {!compact ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="distance_km" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+            Distancia desde el local, solo ida (km)
+          </label>
+          <input
+            id="distance_km"
+            name="distance_km"
+            type="number"
+            min="0"
+            step="1"
+            defaultValue={event.distance_km ?? ""}
+            className={inputClass}
+          />
+        </div>
+      ) : null}
 
       {!compact ? (
         <div className="flex flex-col gap-1.5">
