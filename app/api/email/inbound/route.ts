@@ -34,10 +34,43 @@ function safeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-export async function POST(request: NextRequest) {
+// La cuenta de Gmail cuyo Apps Script puede enviar correos a la app.
+const ALLOWED_ACCOUNT = (process.env.EMAIL_INBOUND_ACCOUNT ?? "callelevante@gmail.com").toLowerCase();
+
+/**
+ * El Apps Script se identifica con un token de Google (ScriptApp.getIdentityToken()),
+ * firmado por Google para la cuenta que lo ejecuta. Lo valida Google y se comprueba
+ * que es de la cuenta de la banda. Alternativa: cabecera x-inbound-secret.
+ */
+async function isAuthorized(request: NextRequest) {
   const secret = process.env.EMAIL_INBOUND_SECRET;
   const given = request.headers.get("x-inbound-secret") ?? "";
-  if (!secret || !safeEqual(given, secret)) {
+  if (secret && given && safeEqual(given, secret)) return true;
+
+  const auth = request.headers.get("authorization") ?? "";
+  const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!idToken) return false;
+
+  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) return false;
+  const claims = (await res.json()) as {
+    iss?: string;
+    email?: string;
+    email_verified?: string | boolean;
+    exp?: string;
+    aud?: string;
+  };
+  const issOk = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
+  const emailOk = (claims.email ?? "").toLowerCase() === ALLOWED_ACCOUNT && String(claims.email_verified) === "true";
+  const notExpired = Number(claims.exp ?? 0) * 1000 > Date.now();
+  const audOk = !process.env.EMAIL_INBOUND_AUD || claims.aud === process.env.EMAIL_INBOUND_AUD;
+  return issOk && emailOk && notExpired && audOk;
+}
+
+export async function POST(request: NextRequest) {
+  if (!(await isAuthorized(request))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

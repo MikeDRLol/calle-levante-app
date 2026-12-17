@@ -8,7 +8,6 @@
  * borra, no marca como leído y no envía nada desde la cuenta.
  */
 const APP_URL = "https://calle-levante-app.vercel.app/api/email/inbound";
-const CLAVE = "__SECRET__";
 const DIAS_PRIMERA_VEZ = 2;
 
 function instalar() {
@@ -50,7 +49,7 @@ function enviarCorreosNuevos() {
     const res = UrlFetchApp.fetch(APP_URL, {
       method: "post",
       contentType: "application/json",
-      headers: { "x-inbound-secret": CLAVE },
+      headers: { Authorization: "Bearer " + ScriptApp.getIdentityToken() },
       payload: JSON.stringify({ account: cuenta, messages: mensajes.slice(0, 50) }),
       muteHttpExceptions: true,
     });
@@ -63,3 +62,18 @@ function enviarCorreosNuevos() {
   }
   props.setProperty("ULTIMA_REVISION", String(ahora));
 }
+
+/* appsscript.json (Configuración del proyecto → Mostrar el archivo de manifiesto):
+{
+  "timeZone": "Europe/Madrid",
+  "runtimeVersion": "V8",
+  "exceptionLogging": "STACKDRIVER",
+  "oauthScopes": [
+    "https://mail.google.com/",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email"
+  ]
+}
+*/
