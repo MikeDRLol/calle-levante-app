@@ -19,6 +19,8 @@ export async function updateClient(
   const phone = String(formData.get("phone") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
+  const taxId = String(formData.get("tax_id") ?? "").trim();
+  const billingAddress = String(formData.get("billing_address") ?? "").trim();
 
   if (!name) {
     return { error: "El nombre es obligatorio." };
@@ -32,6 +34,8 @@ export async function updateClient(
       phone: phone || null,
       email: email || null,
       notes: notes || null,
+      tax_id: taxId || null,
+      billing_address: billingAddress || null,
     })
     .eq("id", clientId);
 

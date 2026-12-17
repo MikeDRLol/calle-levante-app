@@ -23,7 +23,7 @@ export default async function ClientDetailPage({
 
   const { data: client } = await supabase
     .from("clients")
-    .select("id, name, contact_name, phone, email, notes")
+    .select("id, name, contact_name, phone, email, notes, tax_id, billing_address")
     .eq("id", id)
     .maybeSingle();
 

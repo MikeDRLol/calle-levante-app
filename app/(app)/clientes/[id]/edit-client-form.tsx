@@ -13,6 +13,8 @@ type ClientData = {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  tax_id?: string | null;
+  billing_address?: string | null;
 };
 
 export function EditClientForm({ client }: { client: ClientData }) {
@@ -53,6 +55,20 @@ export function EditClientForm({ client }: { client: ClientData }) {
           Email
         </label>
         <input id="email" name="email" type="email" defaultValue={client.email ?? ""} className={inputClass} />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="tax_id" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          DNI / NIF (para el contrato)
+        </label>
+        <input id="tax_id" name="tax_id" defaultValue={client.tax_id ?? ""} className={inputClass} />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="billing_address" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          Dirección
+        </label>
+        <input id="billing_address" name="billing_address" defaultValue={client.billing_address ?? ""} className={inputClass} />
       </div>
 
       <div className="flex flex-col gap-1.5 sm:col-span-2">

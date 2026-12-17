@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/ui/page-header";
 import { OrgNameForm } from "@/app/(app)/configuracion/org-name-form";
+import { BusinessForm, type BusinessData } from "@/app/(app)/configuracion/business-form";
 import { PermissionsMatrix, type PermissionRow } from "@/app/(app)/configuracion/permissions-matrix";
 import { CalendarSyncForm } from "@/app/(app)/configuracion/calendar-sync-form";
 import { WhatsAppForm, type WhatsAppSettingsData } from "@/app/(app)/configuracion/whatsapp-form";
@@ -35,7 +36,7 @@ export default async function ConfiguracionPage() {
     { data: people },
     { data: canManageWhatsApp },
   ] = await Promise.all([
-    supabase.from("organizations").select("id, name").eq("id", organizationId).single(),
+    supabase.from("organizations").select("id, name, legal_name, tax_id, address, contact_email, contact_phone, iban, deposit_percent, contract_terms").eq("id", organizationId).single(),
     supabase
       .from("role_permissions")
       .select("id, role, permission_key, allowed")
@@ -89,6 +90,16 @@ export default async function ConfiguracionPage() {
         <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-50">Organización</h2>
         {organization ? (
           <OrgNameForm organizationId={organization.id} name={organization.name} />
+        ) : null}
+      </section>
+
+      <section>
+        <h2 className="mb-1 text-sm font-semibold text-zinc-900 dark:text-zinc-50">Datos para presupuestos y contratos</h2>
+        <p className="mb-3 text-sm text-zinc-500 dark:text-zinc-400">
+          Salen en los documentos que se generan desde cada evento.
+        </p>
+        {organization ? (
+          <BusinessForm organizationId={organization.id} data={organization as unknown as BusinessData} />
         ) : null}
       </section>
 
