@@ -113,7 +113,7 @@ export default async function CorreosPage({
                   ) : null}
                   <span className="flex-1" />
                   {r.client_id ? (
-                    <Link href="/clientes" className="font-medium text-zinc-700 underline dark:text-zinc-200">
+                    <Link href={`/clientes/${r.client_id}`} className="font-medium text-zinc-700 underline dark:text-zinc-200">
                       Cliente
                     </Link>
                   ) : null}
