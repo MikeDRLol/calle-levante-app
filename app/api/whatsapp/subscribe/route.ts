@@ -88,5 +88,49 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(res);
   }
 
+  if (action === "create_template" || action === "templates") {
+    const account = params.get("account");
+    if (!account || !/^\d+$/.test(account)) return NextResponse.json({ error: "missing account" }, { status: 400 });
+    const url = `https://graph.facebook.com/${GRAPH}/${account}/message_templates`;
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    let created: unknown = null;
+    if (action === "create_template") {
+      const res = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          name: "disponibilidad_bolo",
+          language: "es",
+          category: "UTILITY",
+          components: [
+            {
+              type: "BODY",
+              text: "Hola {{1}} 👋 Ha entrado una consulta nueva para Calle Levante:\n\n🎵 {{2}}\n📅 {{3}}\n📍 {{4}}\n\n¿Puedes ir?",
+              example: { body_text: [["Salva", "Boda de Ana y Pablo", "sábado 12 de junio de 2027, 19:00-23:00", "Finca La Alquería, Valencia"]] },
+            },
+            {
+              type: "BUTTONS",
+              buttons: [
+                { type: "QUICK_REPLY", text: "Puedo" },
+                { type: "QUICK_REPLY", text: "No puedo" },
+                { type: "QUICK_REPLY", text: "Lo miro" },
+              ],
+            },
+          ],
+        }),
+      });
+      created = { status: res.status, body: await res.json().catch(() => ({})) };
+    }
+    const list = await fetch(`${url}?fields=name,status,language,rejected_reason`, { headers });
+    return NextResponse.json({ created, templates: await list.json().catch(() => ({})) });
+  }
+
+  if (action === "set_template") {
+    const name = params.get("name");
+    if (!name || !/^[a-z0-9_]+$/.test(name)) return NextResponse.json({ error: "bad name" }, { status: 400 });
+    await db.from("whatsapp_settings").update({ availability_template: name }).eq("organization_id", settings.organization_id);
+    return NextResponse.json({ ok: true, availability_template: name });
+  }
+
   return NextResponse.json({ error: "unknown action" }, { status: 400 });
 }
