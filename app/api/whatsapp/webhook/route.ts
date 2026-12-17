@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { verifyWebhookSignature } from "@/lib/whatsapp/client";
+import { findKey, getWhatsAppGroupInviteLink, verifyWebhookSignature } from "@/lib/whatsapp/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSettingsByPhoneNumberId, handleIncomingMessage, type IncomingMessage } from "@/lib/whatsapp/service";
 
@@ -35,6 +35,7 @@ type WebhookBody = {
         messages?: {
           id: string;
           from: string;
+          group_id?: string;
           timestamp?: string;
           type: string;
           text?: { body?: string };
@@ -76,6 +77,24 @@ export async function POST(request: NextRequest) {
       const settings = await getSettingsByPhoneNumberId(db, phoneNumberId);
       if (!settings) continue; // número que no pertenece a ninguna organización
 
+      // Grupo de la banda creado por la Groups API: guardar id y enlace de invitación
+      if (change.field === "group_lifecycle_update") {
+        const groupId = findKey(value, "group_id") ?? findKey(value, "id");
+        let inviteLink = findKey(value, "invite_link") ?? findKey(value, "link");
+        if (groupId && !settings.band_group_id) {
+          if (!inviteLink) {
+            const res = await getWhatsAppGroupInviteLink(groupId);
+            inviteLink = findKey(res.json, "invite_link") ?? findKey(res.json, "link");
+          }
+          await db
+            .from("whatsapp_settings")
+            .update({ band_group_id: groupId, band_group_invite_link: inviteLink ?? null })
+            .eq("organization_id", settings.organization_id);
+        }
+        console.log("[whatsapp] group_lifecycle_update", JSON.stringify(value).slice(0, 500));
+        continue;
+      }
+
       // Estados de mensajes enviados (entregado, leído, fallido)
       for (const status of value.statuses ?? []) {
         await db
@@ -100,6 +119,7 @@ export async function POST(request: NextRequest) {
           replyId: reply?.id ?? message.button?.payload,
           replyTitle: reply?.title ?? message.button?.text,
           timestamp: message.timestamp,
+          groupId: message.group_id,
         };
         try {
           await handleIncomingMessage(db, settings, incoming);

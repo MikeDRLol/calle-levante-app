@@ -156,3 +156,67 @@ export function describeOutgoing(message: OutgoingMessage) {
       return `Plantilla ${message.name}: ${message.bodyParams.join(" · ")}`;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Groups API (grupo de la banda)
+// ---------------------------------------------------------------------------
+
+async function graph(path: string, init?: { method?: string; body?: unknown }) {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN;
+  if (!token) return { ok: false as const, status: 0, json: { error: { message: "Falta WHATSAPP_ACCESS_TOKEN" } } as Record<string, unknown> };
+  const response = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${path}`, {
+    method: init?.method ?? "GET",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+  const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: response.ok, status: response.status, json };
+}
+
+/** Envía un texto a un grupo de WhatsApp creado con la Groups API. */
+export async function sendWhatsAppGroupText(phoneNumberId: string, groupId: string, text: string): Promise<SendResult> {
+  try {
+    const { ok, status, json } = await graph(`${phoneNumberId}/messages`, {
+      method: "POST",
+      body: { messaging_product: "whatsapp", recipient_type: "group", to: groupId, type: "text", text: { body: text } },
+    });
+    const id = (json.messages as { id: string }[] | undefined)?.[0]?.id;
+    if (!ok || !id) {
+      const error = (json.error as { message?: string } | undefined)?.message ?? `WhatsApp respondió ${status}`;
+      return { ok: false, error };
+    }
+    return { ok: true, messageId: id };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Error de red con WhatsApp." };
+  }
+}
+
+/** Crea un grupo. Meta confirma por webhook (group_lifecycle_update) con el id y el enlace de invitación. */
+export async function createWhatsAppGroup(phoneNumberId: string, subject: string, description: string) {
+  return graph(`${phoneNumberId}/groups`, {
+    method: "POST",
+    body: { messaging_product: "whatsapp", subject, description, join_approval_mode: "auto_approve" },
+  });
+}
+
+/** Lista los grupos activos del número. */
+export async function listWhatsAppGroups(phoneNumberId: string) {
+  return graph(`${phoneNumberId}/groups`);
+}
+
+/** Enlace de invitación de un grupo. */
+export async function getWhatsAppGroupInviteLink(groupId: string) {
+  return graph(`${groupId}/invite_link`);
+}
+
+/** Busca recursivamente el primer valor de una clave en un JSON (webhooks de grupos con forma variable). */
+export function findKey(obj: unknown, key: string): string | undefined {
+  if (!obj || typeof obj !== "object") return undefined;
+  for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+    if (k === key && (typeof v === "string" || typeof v === "number")) return String(v);
+    const nested = findKey(v, key);
+    if (nested) return nested;
+  }
+  return undefined;
+}

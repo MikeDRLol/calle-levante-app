@@ -1,9 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  createWhatsAppGroup,
+  findKey,
+  getWhatsAppGroupInviteLink,
+  listWhatsAppGroups,
+  sendWhatsAppGroupText,
+} from "@/lib/whatsapp/client";
 
 /**
- * Suscribe la cuenta de WhatsApp Business (WABA) a esta app de Meta para que
- * Meta envíe los mensajes entrantes al webhook. Uso administrativo puntual.
- * Protegido con el mismo WHATSAPP_VERIFY_TOKEN (cabecera x-admin-token).
+ * Tareas administrativas puntuales de WhatsApp, protegidas con WHATSAPP_VERIFY_TOKEN
+ * (cabecera x-admin-token):
+ *   ?action=subscribe&waba=<id>   suscribe la cuenta de mensajes a esta app
+ *   ?action=create_group          crea el grupo de la banda y guarda id + enlace
+ *   ?action=group_status          consulta el grupo guardado / lista grupos
+ *   ?action=group_hello           manda un saludo de prueba al grupo
  */
 export const dynamic = "force-dynamic";
 
@@ -15,14 +26,67 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Forbidden", { status: 403 });
   }
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
-  const waba = request.nextUrl.searchParams.get("waba");
-  if (!token || !waba || !/^\d+$/.test(waba)) {
-    return NextResponse.json({ error: "missing token or waba" }, { status: 400 });
+  const params = request.nextUrl.searchParams;
+  const action = params.get("action") ?? "subscribe";
+  if (!token) return NextResponse.json({ error: "missing token" }, { status: 400 });
+
+  if (action === "subscribe") {
+    const waba = params.get("waba");
+    if (!waba || !/^\d+$/.test(waba)) return NextResponse.json({ error: "missing waba" }, { status: 400 });
+    const url = `https://graph.facebook.com/${GRAPH}/${waba}/subscribed_apps`;
+    const post = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    const get = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    return NextResponse.json({
+      subscribe: { status: post.status, body: await post.json().catch(() => ({})) },
+      current: await get.json().catch(() => ({})),
+    });
   }
-  const url = `https://graph.facebook.com/${GRAPH}/${waba}/subscribed_apps`;
-  const post = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-  const postBody = await post.json().catch(() => ({}));
-  const get = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  const getBody = await get.json().catch(() => ({}));
-  return NextResponse.json({ subscribe: { status: post.status, body: postBody }, current: getBody });
+
+  const db = createAdminClient();
+  const { data: settings } = await db
+    .from("whatsapp_settings")
+    .select("organization_id, phone_number_id, band_group_id, band_group_invite_link")
+    .not("phone_number_id", "is", null)
+    .limit(1)
+    .maybeSingle();
+  if (!settings?.phone_number_id) return NextResponse.json({ error: "no whatsapp settings" }, { status: 400 });
+  const pnid = settings.phone_number_id as string;
+
+  if (action === "create_group") {
+    if (settings.band_group_id) return NextResponse.json({ already: true, settings });
+    const res = await createWhatsAppGroup(
+      pnid,
+      "Calle Levante – Bolos",
+      "Aquí el bot publica cada consulta nueva. Contestad sí / no / no sé.",
+    );
+    // Algunas versiones devuelven el id al momento; si no, llega por webhook.
+    const groupId = findKey(res.json, "group_id") ?? (res.ok ? findKey(res.json, "id") : undefined);
+    let inviteLink = findKey(res.json, "invite_link");
+    if (groupId && !inviteLink) {
+      const link = await getWhatsAppGroupInviteLink(groupId);
+      inviteLink = findKey(link.json, "invite_link") ?? findKey(link.json, "link");
+    }
+    if (groupId) {
+      await db
+        .from("whatsapp_settings")
+        .update({ band_group_id: groupId, band_group_invite_link: inviteLink ?? null })
+        .eq("organization_id", settings.organization_id);
+    }
+    return NextResponse.json({ create: { status: res.status, body: res.json }, groupId, inviteLink });
+  }
+
+  if (action === "group_status") {
+    const groups = await listWhatsAppGroups(pnid);
+    let link: unknown = null;
+    if (settings.band_group_id) link = (await getWhatsAppGroupInviteLink(settings.band_group_id as string)).json;
+    return NextResponse.json({ settings, groups: groups.json, link });
+  }
+
+  if (action === "group_hello") {
+    if (!settings.band_group_id) return NextResponse.json({ error: "no group" }, { status: 400 });
+    const res = await sendWhatsAppGroupText(pnid, settings.band_group_id as string, "¡Hola, banda! 🎸 Soy el bot de Calle Levante. Por aquí os pasaré cada consulta nueva para que digáis si podéis.");
+    return NextResponse.json(res);
+  }
+
+  return NextResponse.json({ error: "unknown action" }, { status: 400 });
 }
