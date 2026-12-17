@@ -35,6 +35,7 @@ type Conversation = {
   state: BotState;
   collected: Collected;
   unread_count: number;
+  last_inbound_at?: string | null;
 };
 
 const BLOCKING_STATUSES = ["tentative", "draft", "confirmed", "in_progress"];
@@ -111,6 +112,9 @@ export type IncomingMessage = {
   groupId?: string;
 };
 
+/** Días sin escribir tras una solicitud cerrada para que el bot vuelva a empezar. */
+const RESTART_AFTER_DAYS = 3;
+
 export async function handleIncomingMessage(
   db: SupabaseClient,
   settings: WhatsAppSettings,
@@ -139,7 +143,7 @@ export async function handleIncomingMessage(
   const now = new Date().toISOString();
   const { data: existing } = await db
     .from("conversations")
-    .select("id, organization_id, external_id, contact_name, client_id, event_id, mode, state, collected, unread_count")
+    .select("id, organization_id, external_id, contact_name, client_id, event_id, mode, state, collected, unread_count, last_inbound_at")
     .eq("organization_id", org)
     .eq("channel", "whatsapp")
     .eq("external_id", from)
@@ -179,6 +183,22 @@ export async function handleIncomingMessage(
       contact_name: conversation.contact_name ?? msg.contactName ?? null,
     })
     .eq("id", conversation.id);
+
+  // 3b. Empezar de cero: la solicitud anterior ya se cerró y el cliente vuelve a
+  // escribir pasados unos días (otra consulta), o un músico escribe "reiniciar" para probar.
+  const previousInbound = conversation.last_inbound_at ? Date.parse(conversation.last_inbound_at) : 0;
+  const staleDone =
+    conversation.state === "done" &&
+    previousInbound > 0 &&
+    Date.now() - previousInbound > RESTART_AFTER_DAYS * 86400000;
+  const testerRestart = Boolean(member) && /^#?\s*(reiniciar|reset|empezar de nuevo)\s*$/i.test((msg.text ?? "").trim());
+  if (staleDone || testerRestart) {
+    await db
+      .from("conversations")
+      .update({ mode: "bot", state: "start", collected: {}, event_id: null })
+      .eq("id", conversation.id);
+    conversation = { ...conversation, mode: "bot", state: "start" as BotState, collected: {}, event_id: null };
+  }
 
   // 4. Si una persona lleva la conversación o el bot está apagado, no contesta el bot
   if (conversation.mode === "human" || !settings.bot_enabled) return;

@@ -51,6 +51,18 @@ export async function sendTeamReply(
 
 export async function setConversationMode(conversationId: string, mode: "bot" | "human") {
   const supabase = await createClient();
+  if (mode === "bot") {
+    // Si la solicitud anterior ya estaba cerrada, el bot empieza una conversación nueva
+    const { data: current } = await supabase.from("conversations").select("state").eq("id", conversationId).maybeSingle();
+    if (current?.state === "done") {
+      await supabase
+        .from("conversations")
+        .update({ mode, state: "start", collected: {}, event_id: null })
+        .eq("id", conversationId);
+      revalidatePath("/conversaciones");
+      return;
+    }
+  }
   await supabase.from("conversations").update({ mode }).eq("id", conversationId);
   revalidatePath("/conversaciones");
 }
