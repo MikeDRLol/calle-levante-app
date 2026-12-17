@@ -117,8 +117,10 @@ export async function handleIncomingMessage(
 
   // 1. ¿Es un músico respondiendo a una consulta de disponibilidad?
   const people = await getPersonPhones(db, org);
+  // Solo las respuestas a botones de disponibilidad van al flujo de músicos;
+  // cualquier otro mensaje de un músico se trata como el de un cliente (permite probar el bot).
   const member = people.find((p) => p.phone === from);
-  if (member) {
+  if (member && msg.replyId && parseAvailabilityPayload(msg.replyId)) {
     await handleMemberMessage(db, settings, member, msg);
     return;
   }
