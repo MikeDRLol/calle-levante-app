@@ -75,33 +75,43 @@ const askType = (intro?: string): OutgoingMessage => ({
   rows: EVENT_TYPE_OPTIONS.map((o) => ({ id: o.id, title: o.title })),
 });
 
+/** Primera reacción cercana según el tipo de evento (de tú a tú). */
+const EVENT_TYPE_REACTION: Record<string, string> = {
+  "type:boda": "¡Enhorabuena por la boda! 💍🥂 Qué ilusión que estéis pensando en nosotros para un día tan especial.",
+  "type:empresa": "¡Qué buen plan! Nos encanta ponerle música a los eventos de empresa. 🎷",
+  "type:fiestas": "¡Fiestas! 🎉 Eso es lo nuestro, vamos a darlo todo.",
+  "type:concierto": "¡Genial! Tocar en directo es lo que más nos gusta. 🎸",
+  "type:comunion": "¡Enhorabuena por la celebración! 🥳 Las fiestas en familia siempre son especiales.",
+  "type:otro": "¡Genial! Seguro que lo pasamos en grande.",
+};
+
 const askDate: OutgoingMessage = {
   type: "text",
-  text: "¿Qué día sería? Escríbelo como prefieras, por ejemplo 12/06/2027 o 12 de junio.",
+  text: "¿Qué día es? 📅 Escríbelo como te venga mejor, por ejemplo 12/06/2027 o 12 de junio.",
 };
 
 const askPlace: OutgoingMessage = {
   type: "text",
-  text: "¿Dónde sería? Dime la ciudad y, si lo tienes, el sitio (finca, sala, restaurante…).",
+  text: "¿Y dónde lo celebráis? Dime la ciudad y, si ya lo tenéis, el sitio (finca, sala, restaurante…).",
 };
 
 const askTime: OutgoingMessage = {
   type: "buttons",
-  text: "¿En qué horario tocaríamos? Escríbelo, por ejemplo «de 19:00 a 23:00».",
+  text: "¿Sabes más o menos a qué hora tocaríamos? Por ejemplo «de 19:00 a 23:00». Si aún no lo sabes, no pasa nada.",
   buttons: [{ id: "time:unknown", title: "Aún no lo sé" }],
 };
 
-const askName: OutgoingMessage = { type: "text", text: "¿Cómo te llamas?" };
+const askName: OutgoingMessage = { type: "text", text: "¡Genial! ¿Y cómo te llamas? 😊" };
 
 const askEmail: OutgoingMessage = {
   type: "buttons",
-  text: "¿Nos dejas un email para enviarte el presupuesto por escrito?",
+  text: "¿Nos dejas un email para mandarte el presupuesto por escrito? Si lo prefieres, seguimos por aquí.",
   buttons: [{ id: "email:skip", title: "Mejor por WhatsApp" }],
 };
 
 const priceAnswer: OutgoingMessage = {
   type: "text",
-  text: "Cada evento tiene su presupuesto (depende del formato, la fecha, el sitio y las horas). En cuanto tengamos tus datos, la banda te pasa el precio personalizado.",
+  text: "Cada evento es un mundo y le preparamos un presupuesto a medida (depende del formato, la fecha, el sitio y las horas). En cuanto tengamos tus datos, te lo pasamos nosotros personalmente. 😉",
 };
 
 function summary(c: Collected) {
@@ -119,7 +129,7 @@ function summary(c: Collected) {
 function confirmMessage(c: Collected): OutgoingMessage {
   return {
     type: "buttons",
-    text: `Te resumo la consulta:\n\n${summary(c)}\n\n¿Está todo bien?`,
+    text: `${c.name ? `Perfecto, ${c.name}. ` : ""}Te resumo lo que me has contado:\n\n${summary(c)}\n\n¿Está todo bien?`,
     buttons: [
       { id: "confirm:yes", title: "Sí, enviar" },
       { id: "confirm:restart", title: "Empezar de nuevo" },
@@ -146,12 +156,12 @@ export async function handleClientMessage(
   // --- Atajos válidos en cualquier paso ---
   if (replyId === "human" || (text && HUMAN_WORDS.test(text))) {
     return result(state, collected, [
-      { type: "text", text: "¡Claro! Aviso a la banda y una persona te escribe por aquí en cuanto pueda. 🙌" },
+      { type: "text", text: "¡Claro que sí! Aviso a la banda y uno de nosotros te escribe por aquí en cuanto pueda. Gracias por contar con nosotros 🙌" },
     ], ["handoff"]);
   }
 
   if (replyId === "confirm:restart" || replyId === "restart" || RESTART_WORDS.test(text)) {
-    return result("ask_type", {}, [askType("Vale, empezamos de nuevo.")]);
+    return result("ask_type", {}, [askType("¡Sin problema! Empezamos de nuevo.")]);
   }
 
   if (text && PRICE_WORDS.test(text) && state !== "start") {
@@ -163,7 +173,7 @@ export async function handleClientMessage(
   switch (state) {
     case "start": {
       const intro =
-        `¡Hola! 👋 Somos ${ctx.bandName}. Te atiende nuestro asistente: en un minuto recogemos los datos y la banda te responde con disponibilidad y presupuesto.` +
+        `¡Hola! 👋 Somos ${ctx.bandName}. Muchísimas gracias por escribirnos y por pensar en nosotros 🙏\n\nTe hago unas preguntas rápidas (es un minuto) y enseguida te decimos si estamos libres y te pasamos presupuesto.` +
         (ctx.dossierUrl ? `\n\nAquí tienes nuestro dossier: ${ctx.dossierUrl}` : "");
       const replies: OutgoingMessage[] = [askType(intro)];
       if (text && PRICE_WORDS.test(text)) replies.splice(1, 0, priceAnswer);
@@ -175,7 +185,10 @@ export async function handleClientMessage(
         (o) => o.id === replyId || (text && o.title.toLowerCase().startsWith(text.toLowerCase().slice(0, 4))),
       );
       if (!option) return result("ask_type", collected, [askType()]);
-      return result("ask_date", { ...collected, event_type: option.value, event_type_label: option.title }, [askDate]);
+      return result("ask_date", { ...collected, event_type: option.value, event_type_label: option.title }, [
+        { type: "text", text: EVENT_TYPE_REACTION[option.id] ?? "¡Genial! Cuéntame un poco más." },
+        askDate,
+      ]);
     }
 
     case "ask_date": {
@@ -183,7 +196,7 @@ export async function handleClientMessage(
       const date = parseSpanishDate(text, ctx.today);
       if (!date) {
         return result("ask_date", collected, [
-          { type: "text", text: "No he entendido la fecha (o ya ha pasado). Prueba con el formato 12/06/2027." },
+          { type: "text", text: "Uy, no he pillado la fecha (o ya ha pasado). ¿Me la pones así: 12/06/2027?" },
         ]);
       }
       const next = { ...collected, date, date_busy_ack: false };
@@ -198,7 +211,7 @@ export async function handleClientMessage(
         }]);
       }
       return result("ask_place", next, [
-        { type: "text", text: `Apuntado: ${formatSpanishDate(date)}.` },
+        { type: "text", text: `¡Apuntado el ${formatSpanishDate(date)}! ✍️` },
         askPlace,
       ]);
     }
@@ -228,7 +241,7 @@ export async function handleClientMessage(
       if (!range) {
         return result("ask_time", collected, [{
           type: "buttons",
-          text: "No he pillado el horario. Escríbelo como «de 19:00 a 23:00».",
+          text: "Perdona, no he pillado el horario. ¿Me lo escribes así: «de 19:00 a 23:00»?",
           buttons: [{ id: "time:unknown", title: "Aún no lo sé" }],
         }]);
       }
@@ -237,7 +250,10 @@ export async function handleClientMessage(
 
     case "ask_name": {
       if (text.length < 2) return result("ask_name", collected, [askName]);
-      return result("ask_email", { ...collected, name: text.slice(0, 120) }, [askEmail]);
+      return result("ask_email", { ...collected, name: text.slice(0, 120) }, [
+        { type: "text", text: `¡Encantados, ${text.slice(0, 40)}! 🤝` },
+        askEmail,
+      ]);
     }
 
     case "ask_email": {
@@ -246,7 +262,7 @@ export async function handleClientMessage(
       if (!isValidEmail(text)) {
         return result("ask_email", collected, [{
           type: "buttons",
-          text: "Ese email no parece correcto. ¿Lo revisas?",
+          text: "Creo que a ese email le falta algo. ¿Lo revisas?",
           buttons: [{ id: "email:skip", title: "Mejor por WhatsApp" }],
         }]);
       }
@@ -258,7 +274,7 @@ export async function handleClientMessage(
       if (replyId === "confirm:yes" || /^(s[ií]|ok|vale|perfecto|correcto)\b/i.test(text)) {
         return result("done", collected, [{
           type: "text",
-          text: "¡Perfecto! Ya está enviado. Consultamos la disponibilidad con los músicos y te respondemos por aquí con el presupuesto lo antes posible. 🎶",
+          text: `¡Hecho${collected.name ? `, ${collected.name}` : ""}! Muchísimas gracias por contar con nosotros 🙏 Ahora lo hablamos con toda la banda y te escribimos por aquí con la disponibilidad y el presupuesto lo antes posible. 🎶`,
         }], ["create_inquiry"]);
       }
       return result("confirm", collected, [confirmMessage(collected)]);
@@ -268,7 +284,7 @@ export async function handleClientMessage(
     default: {
       return result("done", collected, [{
         type: "buttons",
-        text: "Tu consulta ya está con la banda. ¿Necesitas algo más?",
+        text: "Tu consulta ya está con la banda y te escribimos muy pronto. ¡Gracias de nuevo por contar con nosotros! ¿Necesitas algo más?",
         buttons: [
           { id: "human", title: "Hablar con alguien" },
           { id: "restart", title: "Nueva consulta" },
