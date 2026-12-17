@@ -4,6 +4,7 @@ import {
   ClipboardList,
   CreditCard,
   LayoutDashboard,
+  Mail,
   MessageCircle,
   Music2,
   Package,
@@ -40,6 +41,12 @@ export const mainNavItems: NavItem[] = [
     href: "/conversaciones",
     icon: MessageCircle,
     description: "WhatsApp con clientes",
+  },
+  {
+    title: "Correos",
+    href: "/correos",
+    icon: Mail,
+    description: "Peticiones que llegan por email",
   },
   {
     title: "Clientes",
