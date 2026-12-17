@@ -12,6 +12,7 @@ import { AddResourceForm } from "@/app/(app)/eventos/[id]/add-resource-form";
 import { AddPersonnelForm } from "@/app/(app)/eventos/[id]/add-personnel-form";
 import { ApplyKitForm } from "@/app/(app)/eventos/[id]/apply-kit-form";
 import { RemoveBookingButton } from "@/app/(app)/eventos/[id]/remove-booking-button";
+import { DeliveryNotesSection, type DeliveryNoteSummary } from "@/app/(app)/eventos/[id]/delivery-notes-section";
 import {
   SettlementSection,
   type Participant,
@@ -154,6 +155,7 @@ export default async function EventDetailPage({
     { data: ruleFormats },
     { data: availability },
     { data: conversation },
+    { data: deliveryNotes },
   ] = await Promise.all([
     supabase.from("resources").select("id, name").eq("resource_type", "person").order("name", { ascending: true }),
     supabase
@@ -185,6 +187,11 @@ export default async function EventDetailPage({
       .eq("event_id", id)
       .order("requested_at", { ascending: true }),
     supabase.from("conversations").select("id").eq("event_id", id).maybeSingle(),
+    supabase
+      .from("delivery_notes")
+      .select("id, kind, number")
+      .eq("event_id", id)
+      .order("issued_at", { ascending: true }),
   ]);
 
   const formats = Array.from(
@@ -390,6 +397,12 @@ export default async function EventDetailPage({
             organizationId={organizationId}
             totalAmount={event.total_amount}
             payments={payments ?? []}
+          />
+
+          <DeliveryNotesSection
+            eventId={event.id}
+            notes={(deliveryNotes ?? []) as DeliveryNoteSummary[]}
+            materialCount={materialBookings.length}
           />
         </div>
       </div>

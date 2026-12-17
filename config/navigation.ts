@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Calendar,
+  ClipboardList,
   CreditCard,
   LayoutDashboard,
   MessageCircle,
@@ -75,6 +76,12 @@ export const mainNavItems: NavItem[] = [
     href: "/material",
     icon: Package,
     description: "Inventario y equipamiento",
+  },
+  {
+    title: "Albaranes",
+    href: "/albaranes",
+    icon: ClipboardList,
+    description: "Albaranes de salida y notas de abono",
   },
   {
     title: "Facturas",
