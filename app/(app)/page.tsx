@@ -5,6 +5,7 @@ import { EventStatusBadge } from "@/components/events/status-badge";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrganizationId } from "@/lib/supabase/organization";
 import { eventDateFormatter } from "@/lib/utils/format";
+import { PendingPanel } from "@/components/dashboard/pending-panel";
 
 function startOfDay(date: Date) {
   const d = new Date(date);
@@ -108,6 +109,8 @@ export default async function DashboardPage() {
           </div>
         ))}
       </div>
+
+      <PendingPanel supabase={supabase} />
 
       <div className="flex flex-1 flex-col rounded-xl border border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
